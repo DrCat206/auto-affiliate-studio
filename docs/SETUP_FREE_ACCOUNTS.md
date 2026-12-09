@@ -1,16 +1,18 @@
-# Hướng Dẫn Đăng Ký Các Tài Khoản Miễn Phí (0 Đồng)
+# Hướng Dẫn Đăng Ký Các Tài Khoản Miễn Phí (0 Đồng — AccessTrade Việt Nam)
 
-Toàn bộ hệ thống **Auto Affiliate Studio** chỉ dùng các gói miễn phí chính thống. Bạn làm lần lượt 5 bước sau (tổng cộng khoảng 15–20 phút):
+Toàn bộ hệ thống **Auto Affiliate Studio** chỉ dùng các gói miễn phí chính thống. Bạn làm lần lượt 5 bước sau (tổng cộng khoảng 15 phút):
 
 ---
 
-## Bước 1: Đăng ký Shopee Affiliate (để nhận hoa hồng)
-1. Truy cập **Shopee Affiliate Program**: https://affiliate.shopee.vn/
-2. Đăng nhập bằng tài khoản Shopee cá nhân của bạn → điền thông tin cơ bản (có thể chọn kênh chia sẻ là Pinterest / YouTube / Blog).
-3. Chờ Shopee duyệt (thường 1–3 ngày làm việc).
-4. Khi được duyệt: mỗi lần thấy sản phẩm hay thuộc ngách **Đồ gia dụng thông minh / Decor góc làm việc**, bạn bấm **Lấy link Affiliate** rồi dán vào file `data/products.csv` của dự án.
-
-*(Gợi ý thêm: bạn cũng có thể đăng ký **AccessTrade** tại https://accesstrade.vn/ hoàn toàn miễn phí để lấy thêm chiến dịch Shopee/Lazada/Tiki).*
+## Bước 1: Đăng ký AccessTrade Việt Nam (không cần giấy tờ chứng từ thuế lúc đăng ký)
+1. Truy cập **AccessTrade Publisher**: https://pub2.accesstrade.vn/ (hoặc https://accesstrade.vn/ → bấm **Đăng ký Publisher**).
+2. Đăng ký miễn phí bằng **Email + Số điện thoại** (chỉ mất 2 phút, **không bắt buộc tải giấy tờ mã số thuế**).
+3. Vào mục **Chiến dịch (Campaigns)** → tìm và bấm **Đăng ký chiến dịch** cho các sàn thương mại điện tử: **Lazada**, **Tiki**, **Shopee** (qua AccessTrade), hoặc **Điện Máy Xanh**.
+4. Khi muốn tạo link kiếm tiền cho một sản phẩm bất kỳ (ví dụ đèn LED, kệ màn hình trên Lazada/Tiki/Shopee):
+   * Copy link gốc của sản phẩm.
+   * Vào mục **Công cụ → Product Link** trên AccessTrade → dán link gốc → bấm **Tạo link rút gọn** (dạng `https://go.isclix.com/...`).
+   * Dán link rút gọn đó vào cột `affiliate_url` trong file `data/products.csv`.
+5. *Thanh toán:* Khi có doanh thu đủ hạn mức rút, bạn mới cần xác minh CCCD và thêm tài khoản ngân hàng Việt Nam để nhận tiền (AccessTrade tự xử lý khấu trừ thuế theo quy định).
 
 ---
 
@@ -48,8 +50,8 @@ Toàn bộ hệ thống **Auto Affiliate Studio** chỉ dùng các gói miễn p
 
 ## Cách chạy hằng ngày
 1. Copy `.env.example` thành `.env` và điền các key ở trên.
-2. Thêm danh sách sản phẩm Shopee vào `data/products.csv`.
-3. Mở 1 cửa sổ terminal chạy bot duyệt (chỉ cần để chạy nền hoặc chạy khi bạn muốn duyệt):
+2. Dán danh sách sản phẩm + link AccessTrade vào `data/products.csv`.
+3. Mở 1 cửa sổ terminal chạy bot duyệt:
    ```powershell
    .\.venv\Scripts\python.exe -m studio.pipeline run-bot
    ```
@@ -57,4 +59,3 @@ Toàn bộ hệ thống **Auto Affiliate Studio** chỉ dùng các gói miễn p
    ```powershell
    .\.venv\Scripts\python.exe -m studio.pipeline generate-next
    ```
-   *(Bạn có thể hẹn giờ lệnh này chạy tự động mỗi ngày bằng Windows Task Scheduler hoặc GitHub Actions miễn phí!)*

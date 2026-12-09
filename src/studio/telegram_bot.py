@@ -36,7 +36,7 @@ def format_preview_caption(draft: DraftRecord) -> str:
         f"📌 <b>Pin:</b> {draft.content.pin_title}\n"
         f"📝 <b>Blog:</b> {draft.content.blog_title}\n\n"
         f"{bullets}\n\n"
-        f"🔗 Shopee: {draft.product.affiliate_url}\n"
+        f"🔗 Link Affiliate: {draft.product.affiliate_url}\n"
         f"{tags}"
     )
     return text[:1000]

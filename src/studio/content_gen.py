@@ -40,7 +40,7 @@ def _build_prompt(product: Product) -> str:
         "Bạn là biên tập viên nội dung tiếng Việt chuyên về ngách Đồ gia dụng thông minh & "
         "Decor góc làm việc / nhà cửa tối giản.\n"
         "Hãy viết nội dung review chân thực, tự nhiên, hữu ích (KHÔNG giật tít lố, KHÔNG nói quá sự thật) "
-        "cho sản phẩm Shopee sau và CHỈ trả về JSON hợp lệ (không thêm lời giải thích):\n\n"
+        "cho sản phẩm sau và CHỈ trả về JSON hợp lệ (không thêm lời giải thích):\n\n"
         f"- Tên sản phẩm: {product.title}\n"
         f"- Danh mục: {product.category}\n"
         f"- Giá tham khảo (VND): {product.price_vnd}\n"
