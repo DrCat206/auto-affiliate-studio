@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1000px;
+      height: 1500px;
+      overflow: hidden;
+      font-family: "Segoe UI", "Noto Sans", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #faf6f0 0%, #f1e6d8 100%);
+      color: #1f1a17;
+      display: flex;
+      flex-direction: column;
+      padding: 56px;
+    }
+    .badge {
+      align-self: flex-start;
+      background: #1f1a17;
+      color: #faf6f0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 14px 28px;
+      border-radius: 999px;
+      margin-bottom: 32px;
+    }
+    .visual-box {
+      width: 100%;
+      height: 540px;
+      border-radius: 36px;
+      overflow: hidden;
+      background: #ffffff;
+      box-shadow: 0 24px 60px rgba(31, 26, 23, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 40px;
+      position: relative;
+    }
+    .visual-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .visual-fallback {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #2d3a3a 0%, #5c6f68 55%, #c89f7b 100%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px;
+      text-align: center;
+    }
+    .visual-fallback .cat {
+      font-size: 26px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-bottom: 18px;
+    }
+    .visual-fallback .prod {
+      font-size: 44px;
+      font-weight: 800;
+      line-height: 1.25;
+      overflow-wrap: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .price-pill {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      background: #ee4d2d;
+      color: #ffffff;
+      font-size: 28px;
+      font-weight: 800;
+      padding: 14px 28px;
+      border-radius: 18px;
+      box-shadow: 0 10px 24px rgba(238, 77, 45, 0.35);
+    }
+    h1 {
+      font-size: 56px;
+      line-height: 1.18;
+      font-weight: 800;
+      color: #1f1a17;
+      margin-bottom: 20px;
+      overflow-wrap: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .subtitle {
+      font-size: 30px;
+      line-height: 1.4;
+      color: #5a4e46;
+      margin-bottom: 34px;
+      overflow-wrap: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .bullets {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: auto;
+    }
+    .bullets li {
+      background: rgba(255, 255, 255, 0.85);
+      border-left: 8px solid #ee4d2d;
+      padding: 18px 24px;
+      border-radius: 16px;
+      font-size: 26px;
+      font-weight: 600;
+      color: #2b2420;
+      overflow-wrap: break-word;
+    }
+    .footer {
+      margin-top: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 24px;
+      border-top: 2px solid rgba(31, 26, 23, 0.12);
+      font-size: 24px;
+      font-weight: 700;
+      color: #6b5d53;
+    }
+    .cta {
+      background: #ee4d2d;
+      color: #fff;
+      padding: 14px 30px;
+      border-radius: 999px;
+      font-size: 25px;
+    }
+  </style>
+</head>
+<body>
+  <div class="badge">{{ product.category }}</div>
+
+  <div class="visual-box">
+    {% if product.image_url %}
+      <img src="{{ product.image_url }}" alt="{{ product.title }}" />
+    {% else %}
+      <div class="visual-fallback">
+        <div class="cat">{{ product.category }}</div>
+        <div class="prod">{{ product.title }}</div>
+      </div>
+    {% endif %}
+    {% if formatted_price %}
+      <div class="price-pill">~{{ formatted_price }}</div>
+    {% endif %}
+  </div>
+
+  <h1>{{ content.pin_title }}</h1>
+  <p class="subtitle">{{ content.pin_subtitle }}</p>
+
+  <ul class="bullets">
+    {% for bullet in content.blog_bullets[:3] %}
+      <li>✓ {{ bullet }}</li>
+    {% endfor %}
+  </ul>
+
+  <div class="footer">
+    <span>Góc Nhà Tối Giản • Review Thực Tế</span>
+    <span class="cta">Xem Chi Tiết &amp; Giá →</span>
+  </div>
+</body>
+</html>

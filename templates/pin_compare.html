@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1000px;
+      height: 1500px;
+      overflow: hidden;
+      font-family: "Segoe UI", "Noto Sans", system-ui, -apple-system, sans-serif;
+      background: #ffffff;
+      color: #111827;
+      display: flex;
+      flex-direction: column;
+      padding: 56px;
+    }
+    .header {
+      background: #ecfdf5;
+      border: 2px solid #10b981;
+      color: #065f46;
+      padding: 14px 28px;
+      border-radius: 999px;
+      font-size: 24px;
+      font-weight: 800;
+      align-self: flex-start;
+      margin-bottom: 28px;
+    }
+    h1 {
+      font-size: 58px;
+      line-height: 1.16;
+      font-weight: 800;
+      margin-bottom: 20px;
+      overflow-wrap: break-word;
+    }
+    .subtitle {
+      font-size: 29px;
+      color: #4b5563;
+      margin-bottom: 36px;
+      line-height: 1.4;
+    }
+    .visual-box {
+      width: 100%;
+      height: 490px;
+      border-radius: 32px;
+      overflow: hidden;
+      margin-bottom: 36px;
+    }
+    .visual-box img { width: 100%; height: 100%; object-fit: cover; }
+    .visual-fallback {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #065f46 0%, #10b981 100%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      text-align: center;
+    }
+    .visual-fallback .prod { font-size: 42px; font-weight: 800; line-height: 1.25; }
+    .verdict {
+      background: #f9fafb;
+      border: 2px solid #e5e7eb;
+      border-radius: 24px;
+      padding: 28px 32px;
+      font-size: 27px;
+      line-height: 1.45;
+      color: #1f2937;
+      margin-bottom: auto;
+    }
+    .verdict strong { color: #059669; display: block; margin-bottom: 10px; }
+    .footer {
+      margin-top: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 25px;
+      font-weight: 700;
+    }
+    .cta {
+      background: #ee4d2d;
+      color: #fff;
+      padding: 16px 32px;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">Mẹo Nâng Cấp • {{ product.category }}</div>
+  <h1>{{ content.pin_title }}</h1>
+  <p class="subtitle">{{ content.pin_subtitle }}</p>
+
+  <div class="visual-box">
+    {% if product.image_url %}
+      <img src="{{ product.image_url }}" alt="{{ product.title }}" />
+    {% else %}
+      <div class="visual-fallback">
+        <div class="prod">{{ product.title }}</div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="verdict">
+    <strong>Có nên mua không?</strong>
+    {{ content.blog_verdict }}
+  </div>
+
+  <div class="footer">
+    <span>{% if formatted_price %}~{{ formatted_price }}{% else %}Xem trên Shopee{% endif %}</span>
+    <span class="cta">Đọc Review &amp; Link Mua →</span>
+  </div>
+</body>
+</html>
