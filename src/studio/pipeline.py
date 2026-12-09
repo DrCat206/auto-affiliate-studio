@@ -1,0 +1,201 @@
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+from pathlib import Path
+
+from studio.blog_builder import publish_blog_post
+from studio.config import Settings
+from studio.content_gen import generate_draft_content
+from studio.models import DraftContent, DraftRecord, Product, PublishResult
+from studio.pin_designer import render_pin_image
+from studio.pinterest_pub import publish_pin
+from studio.queue_store import QueueStore
+from studio.telegram_bot import run_approval_bot, send_draft_for_approval
+
+
+def create_draft_for_product(
+    product: Product,
+    settings: Settings,
+    store: QueueStore,
+    draft_id: str | None = None,
+) -> DraftRecord:
+    content = generate_draft_content(
+        product=product,
+        api_key=settings.gemini_api_key,
+        model=settings.gemini_model,
+    )
+    final_id = draft_id or f"draft_{product.id}"
+    pin_path = settings.drafts_dir / f"{final_id}.png"
+    render_pin_image(product, content, pin_path, settings.templates_dir)
+    draft = DraftRecord(
+        draft_id=final_id,
+        product=product,
+        content=content,
+        pin_image_path=str(pin_path),
+        status="pending",
+    )
+    store.save_draft(draft)
+    return draft
+
+
+def publish_approved_draft(
+    draft: DraftRecord,
+    settings: Settings,
+    store: QueueStore,
+) -> tuple[str, PublishResult]:
+    blog_url, image_public_url = publish_blog_post(
+        draft=draft,
+        all_published=store.list_published(),
+        site_dir=settings.site_dir,
+        templates_dir=settings.templates_dir,
+        base_url=settings.site_base_url,
+    )
+    pub_result = publish_pin(
+        draft=draft,
+        blog_url=blog_url,
+        image_public_url=image_public_url,
+        access_token=settings.pinterest_access_token,
+        board_id=settings.pinterest_board_id,
+        dry_run=settings.dry_run,
+        dry_run_dir=settings.dry_run_dir,
+    )
+    return blog_url, pub_result
+
+
+def run_demo_local(settings: Settings) -> None:
+    """Chạy thử trọn luồng (Pin PNG + Blog tĩnh + Dry-Run Pinterest) không cần API key."""
+    store = QueueStore(settings.products_csv, settings.state_json)
+    products = store.load_products()
+    if not products:
+        raise RuntimeError(f"Không có sản phẩm nào trong {settings.products_csv}")
+
+    product = products[0]
+    sample_content = DraftContent(
+        slug="den-led-treo-man-hinh-chong-choi-baseus",
+        pin_title="Đèn LED Treo Màn Hình Gọn Gàng Cho Góc Máy",
+        pin_subtitle="3 chế độ sáng bảo vệ mắt, không chiếm diện tích bàn",
+        pin_description=(
+            "Nâng cấp góc làm việc tối giản với đèn LED treo màn hình chống chói. "
+            "Ánh sáng đều, không phản chiếu lên màn hình, cực hợp bàn nhỏ."
+        ),
+        blog_title="Review Đèn LED Treo Màn Hình Chống Chói Baseus: Có Đáng Mua?",
+        blog_intro=(
+            "Nếu bạn thường làm việc hoặc học buổi tối mà ngại đèn bàn truyền thống chiếm chỗ "
+            "và gây lóa màn hình, đèn LED treo màn hình là món nâng cấp gọn gàng nhất."
+        ),
+        blog_bullets=[
+            "Kẹp thẳng lên cạnh trên màn hình — giải phóng 100% mặt bàn làm việc",
+            "3 chế độ nhiệt độ màu (ấm / trung tính / trắng) chỉnh mượt tùy nhu cầu",
+            "Ánh sáng chiếu bất đối xứng xuống bàn phím, không gây chói màn hình",
+        ],
+        blog_verdict=(
+            "Rất đáng đầu tư trong tầm giá ~429k cho dân văn phòng, lập trình viên và sinh viên "
+            "hay ngồi máy tính buổi tối."
+        ),
+        hashtags=["#decorgoclamviec", "#dogiadungthongminh", "#setupbanlamviec", "#shopee"],
+        template_name="pin_review.html",
+    )
+
+    pin_path = settings.drafts_dir / "demo_sp001.png"
+    render_pin_image(product, sample_content, pin_path, settings.templates_dir)
+    draft = DraftRecord(
+        draft_id="demo_sp001",
+        product=product,
+        content=sample_content,
+        pin_image_path=str(pin_path),
+        status="published",
+    )
+    blog_url, image_public_url = publish_blog_post(
+        draft=draft,
+        all_published=[draft],
+        site_dir=settings.site_dir,
+        templates_dir=settings.templates_dir,
+        base_url=settings.site_base_url,
+    )
+    pub_result = publish_pin(
+        draft=draft,
+        blog_url=blog_url,
+        image_public_url=image_public_url,
+        access_token="",
+        board_id="demo_board",
+        dry_run=True,
+        dry_run_dir=settings.dry_run_dir,
+    )
+    print(f"✅ Demo Pin PNG: {pin_path}")
+    print(f"✅ Demo Blog HTML: {settings.site_dir / 'posts' / (sample_content.slug + '.html')}")
+    print(f"✅ Demo Index HTML: {settings.site_dir / 'index.html'}")
+    print(f"✅ Demo Pinterest Dry-Run JSON: {pub_result.payload_path}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Auto Affiliate Studio CLI (Giai đoạn 1)")
+    parser.add_argument(
+        "command",
+        choices=["demo-local", "generate-next", "publish-draft", "run-bot"],
+        help="Lệnh cần chạy",
+    )
+    parser.add_argument("--draft-id", default="", help="Mã bản nháp khi chạy publish-draft")
+    parser.add_argument("--no-telegram", action="store_true", help="Không gửi preview lên Telegram")
+    args = parser.parse_args(argv)
+
+    settings = Settings.from_env(project_root=Path.cwd())
+    store = QueueStore(settings.products_csv, settings.state_json)
+
+    if args.command == "demo-local":
+        run_demo_local(settings)
+        return 0
+
+    if args.command == "generate-next":
+        product = store.get_next_unprocessed()
+        if product is None:
+            print("ℹ️ Đã xử lý hết sản phẩm trong data/products.csv. Hãy thêm sản phẩm mới.")
+            return 0
+        draft = create_draft_for_product(product, settings, store)
+        print(f"✅ Đã tạo bản nháp {draft.draft_id} -> {draft.pin_image_path}")
+        if not args.no_telegram and settings.telegram_bot_token and settings.telegram_chat_id:
+            asyncio.run(
+                send_draft_for_approval(
+                    settings.telegram_bot_token,
+                    settings.telegram_chat_id,
+                    draft,
+                )
+            )
+            print("📲 Đã gửi bản xem trước lên Telegram chờ bạn duyệt 1 chạm.")
+        return 0
+
+    if args.command == "publish-draft":
+        if not args.draft_id:
+            print("❌ Vui lòng truyền --draft-id <id>", file=sys.stderr)
+            return 2
+        locked = store.transition_status(args.draft_id, expected="pending", target="approved")
+        if locked is None:
+            print(f"⚠️ Không thể duyệt {args.draft_id} (không tồn tại hoặc đã xử lý).")
+            return 1
+        blog_url, pub_result = publish_approved_draft(locked, settings, store)
+        store.transition_status(
+            args.draft_id,
+            expected="approved",
+            target="published",
+            blog_url=blog_url,
+            pin_id=pub_result.pin_id,
+        )
+        print(f"✅ Đã đăng Blog: {blog_url} | Pin ID: {pub_result.pin_id}")
+        return 0
+
+    if args.command == "run-bot":
+        run_approval_bot(
+            bot_token=settings.telegram_bot_token,
+            allowed_chat_id=settings.telegram_chat_id,
+            store=store,
+            publisher_fn=lambda d: publish_approved_draft(d, settings, store),
+            regen_fn=lambda d: create_draft_for_product(d.product, settings, store, draft_id=d.draft_id),
+        )
+        return 0
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
