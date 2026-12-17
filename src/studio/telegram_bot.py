@@ -95,14 +95,15 @@ def handle_decision(
                 youtube_url=pub_result.youtube_url,
             )
             mode = " [DRY-RUN]" if pub_result.dry_run else ""
+            pin_line = f"\n📌 Pin ID: {pub_result.pin_id}" if pub_result.pin_id else ""
             yt_line = ""
             if pub_result.youtube_url:
                 yt_tag = " [DRY-RUN]" if pub_result.youtube_dry_run else ""
                 yt_line = f"\n🎬 YouTube Shorts{yt_tag}: {pub_result.youtube_url}"
             return (
                 f"✅ Đã đăng thành công{mode}!\n"
-                f"🌐 Blog: {blog_url}\n"
-                f"📌 Pin ID: {pub_result.pin_id}"
+                f"🌐 Blog: {blog_url}"
+                f"{pin_line}"
                 f"{yt_line}"
             )
         except Exception as exc:

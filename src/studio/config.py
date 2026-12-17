@@ -27,6 +27,7 @@ class Settings:
     dry_run: bool
     auto_git_push: bool
     auto_video_and_youtube: bool
+    enable_pinterest: bool
     youtube_client_secrets: Path
     youtube_token_json: Path
 
@@ -41,6 +42,8 @@ class Settings:
         auto_git_push = auto_push_raw in {"1", "true", "yes", "on"}
         auto_video_raw = os.getenv("AUTO_VIDEO_AND_YOUTUBE", "true").strip().lower()
         auto_video_and_youtube = auto_video_raw in {"1", "true", "yes", "on"}
+        enable_pin_raw = os.getenv("ENABLE_PINTEREST", "false").strip().lower()
+        enable_pinterest = enable_pin_raw in {"1", "true", "yes", "on"}
 
         return cls(
             project_root=root,
@@ -61,6 +64,7 @@ class Settings:
             dry_run=dry_run,
             auto_git_push=auto_git_push,
             auto_video_and_youtube=auto_video_and_youtube,
+            enable_pinterest=enable_pinterest,
             youtube_client_secrets=root / "data" / "youtube_client_secret.json",
             youtube_token_json=root / "data" / "youtube_token.json",
         )

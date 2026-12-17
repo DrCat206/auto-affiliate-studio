@@ -78,15 +78,18 @@ def publish_approved_draft(
     if settings.auto_git_push:
         auto_push_site_to_git(settings.project_root, draft.content.slug)
 
-    pub_result = publish_pin(
-        draft=draft,
-        blog_url=blog_url,
-        image_public_url=image_public_url,
-        access_token=settings.pinterest_access_token,
-        board_id=settings.pinterest_board_id,
-        dry_run=settings.dry_run,
-        dry_run_dir=settings.dry_run_dir,
-    )
+    if settings.enable_pinterest:
+        pub_result = publish_pin(
+            draft=draft,
+            blog_url=blog_url,
+            image_public_url=image_public_url,
+            access_token=settings.pinterest_access_token,
+            board_id=settings.pinterest_board_id,
+            dry_run=settings.dry_run,
+            dry_run_dir=settings.dry_run_dir,
+        )
+    else:
+        pub_result = PublishResult(ok=True, pin_id="", dry_run=False)
 
     youtube_url = ""
     youtube_dry_run = False
