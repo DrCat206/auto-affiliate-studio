@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from studio.pin_designer import render_pin_image
 from studio.pinterest_pub import publish_pin
 from studio.queue_store import QueueStore
 from studio.telegram_bot import run_approval_bot, send_draft_for_approval
+from studio.video_builder import render_short_video
 
 
 def create_draft_for_product(
@@ -40,6 +42,26 @@ def create_draft_for_product(
     return draft
 
 
+def auto_push_site_to_git(project_root: Path, slug: str) -> None:
+    """Tự động commit & push thư mục site/ lên GitHub Pages nếu có remote origin."""
+    remote = subprocess.run(
+        ["git", "remote", "get-url", "origin"],
+        cwd=str(project_root),
+        capture_output=True,
+        text=True,
+    )
+    if remote.returncode != 0:
+        return
+    subprocess.run(["git", "add", "site/"], cwd=str(project_root), check=False)
+    subprocess.run(
+        ["git", "commit", "-m", f"publish: {slug}"],
+        cwd=str(project_root),
+        capture_output=True,
+        check=False,
+    )
+    subprocess.run(["git", "push"], cwd=str(project_root), capture_output=True, check=False)
+
+
 def publish_approved_draft(
     draft: DraftRecord,
     settings: Settings,
@@ -52,6 +74,9 @@ def publish_approved_draft(
         templates_dir=settings.templates_dir,
         base_url=settings.site_base_url,
     )
+    if settings.auto_git_push:
+        auto_push_site_to_git(settings.project_root, draft.content.slug)
+
     pub_result = publish_pin(
         draft=draft,
         blog_url=blog_url,
@@ -203,12 +228,34 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "run-bot":
+        def _gen_next() -> DraftRecord | None:
+            nxt = store.get_next_unprocessed()
+            if nxt is None:
+                return None
+            return create_draft_for_product(nxt, settings, store)
+
+        def _add_and_gen(fields: dict[str, str]) -> DraftRecord:
+            prod = store.add_product(
+                title=fields["title"],
+                affiliate_url=fields["affiliate_url"],
+                price_vnd=fields.get("price_vnd", ""),
+                notes=fields.get("notes", ""),
+            )
+            return create_draft_for_product(prod, settings, store)
+
+        def _make_video(draft: DraftRecord) -> Path:
+            out_mp4 = settings.videos_dir / f"{draft.draft_id}.mp4"
+            return render_short_video(draft, out_mp4)
+
         run_approval_bot(
             bot_token=settings.telegram_bot_token,
             allowed_chat_id=settings.telegram_chat_id,
             store=store,
             publisher_fn=lambda d: publish_approved_draft(d, settings, store),
             regen_fn=lambda d: create_draft_for_product(d.product, settings, store, draft_id=d.draft_id),
+            generate_next_fn=_gen_next,
+            add_and_generate_fn=_add_and_gen,
+            make_video_fn=_make_video,
         )
         return 0
 

@@ -98,3 +98,17 @@ def test_generate_draft_content_raises_on_missing_required_fields() -> None:
             max_retries=1,
             retry_delay_seconds=0.0,
         )
+
+
+def test_generate_draft_content_truncates_long_slug_and_normalizes_hashtags() -> None:
+    payload = _valid_payload()
+    payload["blog_title"] = (
+        "Đánh Giá Chi Tiết Đèn LED Treo Màn Hình Chống Chói Bảo Vệ Mắt Baseus "
+        "Giải Pháp Chiếu Sáng Tiết Kiệm Diện Tích Cho Góc Làm Việc Tối Giản"
+    )
+    payload["hashtags"] = ["#góc làm việc", "#ĐồGiaDụng", "decor nhà"]
+    client = _FakeClient([json.dumps(payload, ensure_ascii=False)])
+    draft = generate_draft_content(_sample_product(), api_key="fake", client=client)
+    assert len(draft.slug) <= 60
+    assert not draft.slug.endswith("-")
+    assert draft.hashtags == ["#goclamviec", "#dogiadung", "#decornha"]

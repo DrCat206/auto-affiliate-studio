@@ -117,3 +117,21 @@ def test_atomic_save_preserves_valid_json(tmp_path: Path) -> None:
     assert "drafts" in raw
     assert "draft_sp001" in raw["drafts"]
     assert len(store.list_published()) == 1
+
+
+def test_add_product_appends_to_csv_with_auto_id_and_stats(tmp_path: Path) -> None:
+    csv_path = tmp_path / "products.csv"
+    state_path = tmp_path / "state.json"
+    _write_sample_csv(csv_path)
+
+    store = QueueStore(csv_path, state_path)
+    added = store.add_product(
+        title="Giá Đỡ Laptop Nhôm Gấp Gọn",
+        affiliate_url="https://go.isclix.com/sample-laptop",
+        price_vnd="129000",
+        notes="Nâng cao màn hình chống mỏi cổ",
+    )
+    assert added.id == "sp003"
+    assert len(store.load_products()) == 3
+    stats = store.get_stats()
+    assert stats == {"total_products": 3, "unprocessed": 3, "pending": 0, "published": 0, "rejected": 0}

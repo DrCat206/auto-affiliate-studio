@@ -4,14 +4,29 @@ from collections.abc import Callable
 from pathlib import Path
 
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import Application, CallbackQueryHandler, ContextTypes
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 from telegram.request import HTTPXRequest
 
-from studio.models import DraftRecord, PublishResult
+from studio.models import DraftRecord, Product, PublishResult
 from studio.queue_store import QueueStore
 
 PublisherFn = Callable[[DraftRecord], tuple[str, PublishResult]]
 RegenFn = Callable[[DraftRecord], DraftRecord]
+GenerateNextFn = Callable[[], DraftRecord | None]
+AddAndGenerateFn = Callable[[dict[str, str]], DraftRecord]
+MakeVideoFn = Callable[[DraftRecord], Path]
+
+
+def parse_add_command(raw_args: str) -> dict[str, str] | None:
+    parts = [p.strip() for p in raw_args.split("|")]
+    if len(parts) < 2 or not parts[0] or not parts[1].startswith(("http://", "https://")):
+        return None
+    return {
+        "title": parts[0],
+        "affiliate_url": parts[1],
+        "price_vnd": parts[2] if len(parts) > 2 else "",
+        "notes": parts[3] if len(parts) > 3 else "",
+    }
 
 
 def build_approval_keyboard(draft_id: str) -> InlineKeyboardMarkup:
@@ -24,6 +39,16 @@ def build_approval_keyboard(draft_id: str) -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton("❌ Bỏ qua", callback_data=f"reject:{draft_id}"),
             ],
+        ]
+    )
+
+
+def build_post_publish_keyboard(draft_id: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("🎬 Tạo Video Shorts / TikTok", callback_data=f"video:{draft_id}"),
+            ]
         ]
     )
 
@@ -55,7 +80,6 @@ def handle_decision(
         return f"⚠️ Không tìm thấy bản nháp {draft_id}."
 
     if action == "approve":
-        # Chuyển sang approved trước để chống bấm đúp cùng lúc
         locked = store.transition_status(draft_id, expected="pending", target="approved")
         if locked is None:
             return f"ℹ️ Bản nháp {draft_id} đã được xử lý trước đó (trạng thái: {draft.status})."
@@ -72,7 +96,8 @@ def handle_decision(
             return (
                 f"✅ Đã đăng thành công{mode}!\n"
                 f"🌐 Blog: {blog_url}\n"
-                f"📌 Pin ID: {pub_result.pin_id}"
+                f"📌 Pin ID: {pub_result.pin_id}\n\n"
+                f"👇 Bấm nút bên dưới nếu muốn AI dựng luôn video dọc 9:16 có giọng đọc tiếng Việt đăng TikTok / YouTube Shorts!"
             )
         except Exception as exc:
             store.transition_status(draft_id, expected="approved", target="pending")
@@ -115,15 +140,95 @@ def run_approval_bot(
     store: QueueStore,
     publisher_fn: PublisherFn,
     regen_fn: RegenFn,
+    generate_next_fn: GenerateNextFn | None = None,
+    add_and_generate_fn: AddAndGenerateFn | None = None,
+    make_video_fn: MakeVideoFn | None = None,
 ) -> None:
     if not bot_token:
         raise ValueError("Thiếu TELEGRAM_BOT_TOKEN trong file .env")
+
+    def _is_authorized(chat_id: int | str) -> bool:
+        return not allowed_chat_id or str(chat_id) == str(allowed_chat_id)
+
+    async def _send_preview(chat_id: int, bot: Bot, draft: DraftRecord) -> None:
+        with Path(draft.pin_image_path).open("rb") as photo_file:
+            await bot.send_photo(
+                chat_id=chat_id,
+                photo=photo_file,
+                caption=format_preview_caption(draft),
+                parse_mode="HTML",
+                reply_markup=build_approval_keyboard(draft.draft_id),
+            )
+
+    async def on_help(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.effective_chat or not _is_authorized(update.effective_chat.id):
+            return
+        await update.message.reply_text(
+            "🤖 <b>Auto Affiliate Studio — Lệnh nhanh:</b>\n\n"
+            "• <code>/next</code> — AI tự tạo bài + ảnh Pin cho sản phẩm tiếp theo\n"
+            "• <code>/add Tên SP | Link AccessTrade | Giá | Ghi chú</code> — Thêm sản phẩm mới từ điện thoại & tạo bài ngay\n"
+            "• <code>/stats</code> — Xem thống kê kho sản phẩm & bài đã đăng\n"
+            "• Bấm <b>🎬 Tạo Video Shorts / TikTok</b> sau khi duyệt để nhận video 9:16 có giọng đọc AI tiếng Việt!",
+            parse_mode="HTML",
+        )
+
+    async def on_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.effective_chat or not _is_authorized(update.effective_chat.id):
+            return
+        s = store.get_stats()
+        await update.message.reply_text(
+            f"📊 <b>Thống kê hệ thống</b>\n"
+            f"• Tổng sản phẩm trong kho: <b>{s['total_products']}</b>\n"
+            f"• Chưa tạo bài: <b>{s['unprocessed']}</b>\n"
+            f"• Đang chờ duyệt: <b>{s['pending']}</b>\n"
+            f"• Đã xuất bản: <b>{s['published']}</b>\n"
+            f"• Đã bỏ qua: <b>{s['rejected']}</b>",
+            parse_mode="HTML",
+        )
+
+    async def on_next(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.effective_chat or not _is_authorized(update.effective_chat.id):
+            return
+        if generate_next_fn is None:
+            await update.message.reply_text("⚠️ Chức năng /next chưa được cấu hình.")
+            return
+        await update.message.reply_text("⏳ Đang nhờ AI viết bài & thiết kế ảnh Pin 1000×1500...")
+        try:
+            draft = generate_next_fn()
+            if draft is None:
+                await update.message.reply_text("ℹ️ Kho sản phẩm đã xử lý hết. Dùng lệnh /add để thêm sản phẩm mới nhé!")
+                return
+            await _send_preview(update.effective_chat.id, context.bot, draft)
+        except Exception as exc:
+            await update.message.reply_text(f"❌ Lỗi khi tạo bản nháp: {exc}")
+
+    async def on_add(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.effective_chat or not _is_authorized(update.effective_chat.id):
+            return
+        raw = " ".join(context.args) if context.args else ""
+        parsed = parse_add_command(raw)
+        if parsed is None:
+            await update.message.reply_text(
+                "⚠️ Sai cú pháp. Hãy gửi theo mẫu:\n"
+                "<code>/add Tên sản phẩm | https://go.isclix.com/... | 199000 | Ghi chú ngắn</code>",
+                parse_mode="HTML",
+            )
+            return
+        if add_and_generate_fn is None:
+            await update.message.reply_text("⚠️ Chức năng /add chưa được cấu hình.")
+            return
+        await update.message.reply_text("⏳ Đã lưu sản phẩm! Đang nhờ AI viết bài & vẽ ảnh Pin...")
+        try:
+            draft = add_and_generate_fn(parsed)
+            await _send_preview(update.effective_chat.id, context.bot, draft)
+        except Exception as exc:
+            await update.message.reply_text(f"❌ Lỗi khi tạo bài cho sản phẩm mới: {exc}")
 
     async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         query = update.callback_query
         if query is None or not query.data:
             return
-        if allowed_chat_id and str(query.message.chat_id) != str(allowed_chat_id):
+        if not _is_authorized(query.message.chat_id):
             await query.answer("Bạn không có quyền duyệt trên bot này.", show_alert=True)
             return
 
@@ -132,26 +237,54 @@ def run_approval_bot(
         if len(parts) != 2:
             return
         action, draft_id = parts
+
+        if action == "video":
+            if make_video_fn is None:
+                await query.message.reply_text("⚠️ Bộ dựng video chưa được cấu hình.")
+                return
+            draft = store.get_draft(draft_id)
+            if draft is None:
+                await query.message.reply_text(f"⚠️ Không tìm thấy bản nháp {draft_id}.")
+                return
+            await query.message.reply_text("🎬 Đang tạo giọng đọc AI tiếng Việt & dựng video dọc 9:16 (mất ~10-15 giây)...")
+            try:
+                video_path = make_video_fn(draft)
+                caption = (
+                    f"🎬 <b>Video Shorts / TikTok sẵn sàng!</b>\n"
+                    f"📌 {draft.content.pin_title}\n"
+                    f"{' '.join(draft.content.hashtags[:5])}"
+                )
+                with video_path.open("rb") as vid_file:
+                    await context.bot.send_video(
+                        chat_id=query.message.chat_id,
+                        video=vid_file,
+                        caption=caption[:1000],
+                        parse_mode="HTML",
+                        supports_streaming=True,
+                    )
+            except Exception as exc:
+                await query.message.reply_text(f"❌ Lỗi khi dựng video: {exc}")
+            return
+
         reply = handle_decision(action, draft_id, store, publisher_fn, regen_fn)
 
         if action == "regen":
             updated = store.get_draft(draft_id)
             if updated is not None:
                 await query.message.reply_text(reply)
-                with Path(updated.pin_image_path).open("rb") as photo_file:
-                    await context.bot.send_photo(
-                        chat_id=query.message.chat_id,
-                        photo=photo_file,
-                        caption=format_preview_caption(updated),
-                        parse_mode="HTML",
-                        reply_markup=build_approval_keyboard(updated.draft_id),
-                    )
+                await _send_preview(query.message.chat_id, context.bot, updated)
                 return
 
-        await query.edit_message_caption(caption=reply)
+        markup = build_post_publish_keyboard(draft_id) if action == "approve" and "Đã đăng thành công" in reply else None
+        await query.edit_message_caption(caption=reply, reply_markup=markup)
 
-    request = HTTPXRequest(connect_timeout=20.0, read_timeout=30.0, write_timeout=30.0)
+    request = HTTPXRequest(connect_timeout=20.0, read_timeout=60.0, write_timeout=60.0)
     app = Application.builder().token(bot_token).request(request).build()
+    app.add_handler(CommandHandler("start", on_help))
+    app.add_handler(CommandHandler("help", on_help))
+    app.add_handler(CommandHandler("stats", on_stats))
+    app.add_handler(CommandHandler("next", on_next))
+    app.add_handler(CommandHandler("add", on_add))
     app.add_handler(CallbackQueryHandler(on_callback))
-    print("🤖 Telegram Approval Bot đang chạy... Nhấn Ctrl+C để dừng.")
+    print("🤖 Telegram Approval Bot đang chạy (hỗ trợ /add, /next, /stats, và dựng Video Shorts)...")
     app.run_polling()

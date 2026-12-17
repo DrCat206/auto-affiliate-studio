@@ -2,7 +2,7 @@ from pathlib import Path
 
 from studio.models import DraftContent, DraftRecord, Product, PublishResult
 from studio.queue_store import QueueStore
-from studio.telegram_bot import build_approval_keyboard, handle_decision
+from studio.telegram_bot import build_approval_keyboard, handle_decision, parse_add_command
 
 
 def _setup_store_with_pending(tmp_path: Path) -> tuple[QueueStore, DraftRecord]:
@@ -120,3 +120,14 @@ def test_handle_decision_regen_replaces_draft_content(tmp_path: Path) -> None:
     assert saved is not None
     assert saved.content.pin_title == "Phiên Bản Mới Hấp Dẫn Hơn"
     assert saved.status == "pending"
+
+
+def test_parse_add_command_extracts_fields() -> None:
+    parsed = parse_add_command("Đèn Bàn Học | https://go.isclix.com/abc | 199000 | Sáng dịu mắt")
+    assert parsed == {
+        "title": "Đèn Bàn Học",
+        "affiliate_url": "https://go.isclix.com/abc",
+        "price_vnd": "199000",
+        "notes": "Sáng dịu mắt",
+    }
+    assert parse_add_command("thiếu link") is None

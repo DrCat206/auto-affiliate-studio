@@ -13,6 +13,7 @@ class Settings:
     products_csv: Path
     state_json: Path
     drafts_dir: Path
+    videos_dir: Path
     dry_run_dir: Path
     templates_dir: Path
     site_dir: Path
@@ -24,6 +25,7 @@ class Settings:
     pinterest_access_token: str
     pinterest_board_id: str
     dry_run: bool
+    auto_git_push: bool
 
     @classmethod
     def from_env(cls, project_root: Path | None = None, env_path: Path | None = None) -> Settings:
@@ -32,12 +34,15 @@ class Settings:
 
         dry_run_raw = os.getenv("DRY_RUN", "true").strip().lower()
         dry_run = dry_run_raw in {"1", "true", "yes", "on"}
+        auto_push_raw = os.getenv("AUTO_GIT_PUSH", "false").strip().lower()
+        auto_git_push = auto_push_raw in {"1", "true", "yes", "on"}
 
         return cls(
             project_root=root,
             products_csv=root / "data" / "products.csv",
             state_json=root / "data" / "state.json",
             drafts_dir=root / "data" / "drafts",
+            videos_dir=root / "data" / "videos",
             dry_run_dir=root / "data" / "dry_run",
             templates_dir=root / "templates",
             site_dir=root / "site",
@@ -49,4 +54,5 @@ class Settings:
             pinterest_access_token=os.getenv("PINTEREST_ACCESS_TOKEN", "").strip(),
             pinterest_board_id=os.getenv("PINTEREST_BOARD_ID", "").strip(),
             dry_run=dry_run,
+            auto_git_push=auto_git_push,
         )

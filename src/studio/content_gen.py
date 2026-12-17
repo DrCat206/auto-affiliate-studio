@@ -21,12 +21,25 @@ REQUIRED_FIELDS = (
 )
 
 
-def slugify_vi(text: str) -> str:
+def slugify_vi(text: str, max_len: int = 60) -> str:
     replaced = text.replace("đ", "d").replace("Đ", "d")
     normalized = unicodedata.normalize("NFKD", replaced)
     ascii_only = normalized.encode("ascii", "ignore").decode("ascii").lower()
     slug = re.sub(r"[^a-z0-9]+", "-", ascii_only).strip("-")
+    if len(slug) > max_len:
+        cut = slug[:max_len]
+        if "-" in cut:
+            cut = cut.rsplit("-", 1)[0]
+        slug = cut.strip("-")
     return slug or "san-pham"
+
+
+def normalize_hashtag(tag: str) -> str:
+    replaced = tag.replace("đ", "d").replace("Đ", "d")
+    normalized = unicodedata.normalize("NFKD", replaced)
+    ascii_only = normalized.encode("ascii", "ignore").decode("ascii").lower()
+    clean = re.sub(r"[^a-z0-9]+", "", ascii_only)
+    return f"#{clean}" if clean else ""
 
 
 def _strip_code_fences(raw_text: str) -> str:
@@ -89,7 +102,7 @@ def _parse_response(raw_text: str) -> DraftContent:
         blog_intro=str(data["blog_intro"]).strip(),
         blog_bullets=[str(b).strip() for b in bullets if str(b).strip()],
         blog_verdict=str(data["blog_verdict"]).strip(),
-        hashtags=[str(h).strip() for h in hashtags if str(h).strip()],
+        hashtags=[nt for h in hashtags if (nt := normalize_hashtag(str(h)))],
         template_name=template_name,
     )
 

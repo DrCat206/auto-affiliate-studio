@@ -111,3 +111,55 @@ class QueueStore:
         ]
         published.sort(key=lambda d: d.updated_at, reverse=True)
         return published
+
+    def add_product(
+        self,
+        title: str,
+        affiliate_url: str,
+        price_vnd: str = "",
+        image_url: str = "",
+        category: str = "Decor góc làm việc",
+        notes: str = "",
+    ) -> Product:
+        existing = self.load_products()
+        next_num = len(existing) + 1
+        existing_ids = {p.id for p in existing}
+        while f"sp{next_num:03d}" in existing_ids:
+            next_num += 1
+        product = Product(
+            id=f"sp{next_num:03d}",
+            title=title.strip(),
+            affiliate_url=affiliate_url.strip(),
+            price_vnd=price_vnd.strip(),
+            image_url=image_url.strip(),
+            category=category.strip() or "Decor góc làm việc",
+            notes=notes.strip(),
+        )
+        self.products_csv.parent.mkdir(parents=True, exist_ok=True)
+        write_header = not self.products_csv.exists() or self.products_csv.stat().st_size == 0
+        with self.products_csv.open("a", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(
+                handle,
+                fieldnames=["id", "title", "affiliate_url", "price_vnd", "image_url", "category", "notes"],
+            )
+            if write_header:
+                writer.writeheader()
+            writer.writerow(product.to_dict())
+        return product
+
+    def get_stats(self) -> dict[str, int]:
+        products = self.load_products()
+        state = self._load_state()
+        drafts = list(state["drafts"].values())
+        tracked_ids = {
+            d["product"]["id"]
+            for d in drafts
+            if isinstance(d, dict) and "product" in d
+        }
+        return {
+            "total_products": len(products),
+            "unprocessed": sum(1 for p in products if p.id not in tracked_ids),
+            "pending": sum(1 for d in drafts if d.get("status") == "pending"),
+            "published": sum(1 for d in drafts if d.get("status") == "published"),
+            "rejected": sum(1 for d in drafts if d.get("status") == "rejected"),
+        }
