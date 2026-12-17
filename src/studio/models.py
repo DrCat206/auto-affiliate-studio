@@ -78,6 +78,7 @@ class DraftRecord:
     status: DraftStatus = "pending"
     blog_url: str = ""
     pin_id: str = ""
+    youtube_url: str = ""
     created_at: str = field(default_factory=utc_now_iso)
     updated_at: str = field(default_factory=utc_now_iso)
 
@@ -90,6 +91,7 @@ class DraftRecord:
             "status": self.status,
             "blog_url": self.blog_url,
             "pin_id": self.pin_id,
+            "youtube_url": self.youtube_url,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -104,6 +106,7 @@ class DraftRecord:
             status=data.get("status", "pending"),
             blog_url=str(data.get("blog_url", "")),
             pin_id=str(data.get("pin_id", "")),
+            youtube_url=str(data.get("youtube_url", "")),
             created_at=str(data.get("created_at", utc_now_iso())),
             updated_at=str(data.get("updated_at", utc_now_iso())),
         )
@@ -113,5 +116,17 @@ class DraftRecord:
 class PublishResult:
     ok: bool
     pin_id: str
+    dry_run: bool = False
+    payload_path: str = ""
+    youtube_url: str = ""
+    youtube_dry_run: bool = False
+    video_path: str = ""
+
+
+@dataclass(frozen=True)
+class YouTubePublishResult:
+    ok: bool
+    video_id: str
+    video_url: str = ""
     dry_run: bool = False
     payload_path: str = ""

@@ -26,6 +26,9 @@ class Settings:
     pinterest_board_id: str
     dry_run: bool
     auto_git_push: bool
+    auto_video_and_youtube: bool
+    youtube_client_secrets: Path
+    youtube_token_json: Path
 
     @classmethod
     def from_env(cls, project_root: Path | None = None, env_path: Path | None = None) -> Settings:
@@ -36,6 +39,8 @@ class Settings:
         dry_run = dry_run_raw in {"1", "true", "yes", "on"}
         auto_push_raw = os.getenv("AUTO_GIT_PUSH", "false").strip().lower()
         auto_git_push = auto_push_raw in {"1", "true", "yes", "on"}
+        auto_video_raw = os.getenv("AUTO_VIDEO_AND_YOUTUBE", "true").strip().lower()
+        auto_video_and_youtube = auto_video_raw in {"1", "true", "yes", "on"}
 
         return cls(
             project_root=root,
@@ -55,4 +60,7 @@ class Settings:
             pinterest_board_id=os.getenv("PINTEREST_BOARD_ID", "").strip(),
             dry_run=dry_run,
             auto_git_push=auto_git_push,
+            auto_video_and_youtube=auto_video_and_youtube,
+            youtube_client_secrets=root / "data" / "youtube_client_secret.json",
+            youtube_token_json=root / "data" / "youtube_token.json",
         )

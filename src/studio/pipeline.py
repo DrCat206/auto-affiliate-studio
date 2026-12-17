@@ -15,6 +15,7 @@ from studio.pinterest_pub import publish_pin
 from studio.queue_store import QueueStore
 from studio.telegram_bot import run_approval_bot, send_draft_for_approval
 from studio.video_builder import render_short_video
+from studio.youtube_pub import authorize_youtube, publish_youtube_short
 
 
 def create_draft_for_product(
@@ -86,7 +87,35 @@ def publish_approved_draft(
         dry_run=settings.dry_run,
         dry_run_dir=settings.dry_run_dir,
     )
-    return blog_url, pub_result
+
+    youtube_url = ""
+    youtube_dry_run = False
+    video_path_str = ""
+    if settings.auto_video_and_youtube:
+        out_mp4 = settings.videos_dir / f"{draft.draft_id}.mp4"
+        render_short_video(draft, out_mp4)
+        video_path_str = str(out_mp4)
+        yt_res = publish_youtube_short(
+            draft=draft,
+            video_path=out_mp4,
+            blog_url=blog_url,
+            token_path=settings.youtube_token_json,
+            dry_run=settings.dry_run,
+            dry_run_dir=settings.dry_run_dir,
+        )
+        youtube_url = yt_res.video_url or yt_res.video_id
+        youtube_dry_run = yt_res.dry_run
+
+    combined = PublishResult(
+        ok=pub_result.ok,
+        pin_id=pub_result.pin_id,
+        dry_run=pub_result.dry_run,
+        payload_path=pub_result.payload_path,
+        youtube_url=youtube_url,
+        youtube_dry_run=youtube_dry_run,
+        video_path=video_path_str,
+    )
+    return blog_url, combined
 
 
 def run_demo_local(settings: Settings) -> None:
@@ -158,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Auto Affiliate Studio CLI (Giai đoạn 1)")
     parser.add_argument(
         "command",
-        choices=["demo-local", "generate-next", "resend-draft", "publish-draft", "run-bot"],
+        choices=["demo-local", "generate-next", "resend-draft", "publish-draft", "auth-youtube", "run-bot"],
         help="Lệnh cần chạy",
     )
     parser.add_argument("--draft-id", default="", help="Mã bản nháp khi chạy publish-draft")
@@ -225,6 +254,11 @@ def main(argv: list[str] | None = None) -> int:
             pin_id=pub_result.pin_id,
         )
         print(f"✅ Đã đăng Blog: {blog_url} | Pin ID: {pub_result.pin_id}")
+        return 0
+
+    if args.command == "auth-youtube":
+        saved = authorize_youtube(settings.youtube_client_secrets, settings.youtube_token_json)
+        print(f"✅ Đã xác thực YouTube thành công! Token lưu tại: {saved}")
         return 0
 
     if args.command == "run-bot":

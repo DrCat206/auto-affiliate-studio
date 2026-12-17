@@ -92,13 +92,18 @@ def handle_decision(
                 target="published",
                 blog_url=blog_url,
                 pin_id=pub_result.pin_id,
+                youtube_url=pub_result.youtube_url,
             )
             mode = " [DRY-RUN]" if pub_result.dry_run else ""
+            yt_line = ""
+            if pub_result.youtube_url:
+                yt_tag = " [DRY-RUN]" if pub_result.youtube_dry_run else ""
+                yt_line = f"\n🎬 YouTube Shorts{yt_tag}: {pub_result.youtube_url}"
             return (
                 f"✅ Đã đăng thành công{mode}!\n"
                 f"🌐 Blog: {blog_url}\n"
-                f"📌 Pin ID: {pub_result.pin_id}\n\n"
-                f"👇 Bấm nút bên dưới nếu muốn AI dựng luôn video dọc 9:16 có giọng đọc tiếng Việt đăng TikTok / YouTube Shorts!"
+                f"📌 Pin ID: {pub_result.pin_id}"
+                f"{yt_line}"
             )
         except Exception as exc:
             store.transition_status(draft_id, expected="approved", target="pending")
@@ -278,6 +283,20 @@ def run_approval_bot(
 
         markup = build_post_publish_keyboard(draft_id) if action == "approve" and "Đã đăng thành công" in reply else None
         await query.edit_message_caption(caption=reply, reply_markup=markup)
+
+        # Nếu luồng 1 chạm vừa tự dựng xong file video .mp4 thì gửi luôn video sang Telegram để tiện đăng thêm TikTok
+        if action == "approve" and "Đã đăng thành công" in reply:
+            auto_mp4 = Path(store.products_csv).parent / "videos" / f"{draft_id}.mp4"
+            if auto_mp4.exists():
+                draft_now = store.get_draft(draft_id)
+                title_line = draft_now.content.pin_title if draft_now else draft_id
+                with auto_mp4.open("rb") as vid_file:
+                    await context.bot.send_video(
+                        chat_id=query.message.chat_id,
+                        video=vid_file,
+                        caption=f"🎬 Video 9:16 đã tự dựng xong cho: {title_line}",
+                        supports_streaming=True,
+                    )
 
     request = HTTPXRequest(connect_timeout=20.0, read_timeout=60.0, write_timeout=60.0)
     app = Application.builder().token(bot_token).request(request).build()

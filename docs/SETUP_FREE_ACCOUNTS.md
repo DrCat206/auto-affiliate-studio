@@ -48,6 +48,19 @@ Toàn bộ hệ thống **Auto Affiliate Studio** chỉ dùng các gói miễn p
 
 ---
 
+## Bước 6: Tự động đăng YouTube Shorts (Miễn phí — Google Cloud OAuth2)
+1. Vào **Google Cloud Console**: https://console.cloud.google.com/ → tạo 1 Project mới miễn phí.
+2. Vào **APIs & Services → Library** → tìm **YouTube Data API v3** → bấm **Enable**.
+3. Vào **APIs & Services → Credentials → Create Credentials → OAuth client ID** (chọn loại **Desktop app**) → bấm **Download JSON**.
+4. Đổi tên file vừa tải thành `youtube_client_secret.json` và chép vào thư mục `data/youtube_client_secret.json` của dự án.
+5. Chạy lệnh sau **1 lần duy nhất** để đăng nhập kênh YouTube của bạn:
+   ```powershell
+   .\.venv\Scripts\python.exe -m studio.pipeline auth-youtube
+   ```
+6. Đổi `DRY_RUN=false` trong `.env`. Từ lúc này, hễ bạn bấm **✅ Duyệt & Đăng** trên Telegram, hệ thống tự động thực thi **TẤT CẢ**: đăng Blog + đẩy GitHub Pages + đăng Pinterest + dựng video 9:16 giọng AI tiếng Việt + tự upload thẳng lên **YouTube Shorts**!
+
+---
+
 ## Cách chạy hằng ngày
 1. Copy `.env.example` thành `.env` và điền các key ở trên.
 2. Dán danh sách sản phẩm + link AccessTrade vào `data/products.csv`.

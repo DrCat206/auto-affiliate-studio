@@ -7,4 +7,6 @@ data/state.json
 data/drafts/
 data/videos/
 data/dry_run/
+data/youtube_client_secret.json
+data/youtube_token.json
 .superpowers/
