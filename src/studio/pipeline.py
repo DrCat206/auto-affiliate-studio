@@ -14,7 +14,7 @@ from studio.models import DraftContent, DraftRecord, Product, PublishResult
 from studio.pin_designer import render_pin_image
 from studio.pinterest_pub import publish_pin
 from studio.queue_store import QueueStore
-from studio.telegram_bot import run_approval_bot, send_draft_for_approval
+from studio.telegram_bot import handle_decision, run_approval_bot, send_draft_for_approval
 from studio.video_builder import render_short_video
 from studio.youtube_pub import authorize_youtube, publish_youtube_short
 
@@ -187,14 +187,90 @@ def run_demo_local(settings: Settings) -> None:
     print(f"✅ Demo Pinterest Dry-Run JSON: {pub_result.payload_path}")
 
 
+def execute_cloud_action(
+    action: str,
+    draft_id: str,
+    store: QueueStore,
+    publisher_fn,
+    regen_fn,
+    autopilot_fn,
+) -> tuple[str, DraftRecord | None, str]:
+    """Chạy 1 hành động Telegram độc lập (stateless) cho GitHub Actions 24/7."""
+    if action == "next":
+        draft = autopilot_fn()
+        if draft is None:
+            return "ℹ️ Chưa có sản phẩm nào trong kho.", None, ""
+        return f"🆕 Đã tạo bản nháp {draft.draft_id}", draft, ""
+
+    if action == "stats":
+        s = store.get_stats()
+        msg = (
+            f"📊 Thống kê hệ thống (Cloud 24/7)\n"
+            f"• Tổng sản phẩm: {s['total_products']}\n"
+            f"• Đang chờ duyệt: {s['pending']}\n"
+            f"• Đã xuất bản: {s['published']}\n"
+            f"• Đã bỏ qua: {s['rejected']}"
+        )
+        return msg, None, ""
+
+    video_path_box: list[str] = []
+
+    def _wrapped_pub(d: DraftRecord) -> tuple[str, PublishResult]:
+        blog_url, res = publisher_fn(d)
+        if res.video_path:
+            video_path_box.append(res.video_path)
+        return blog_url, res
+
+    reply = handle_decision(action, draft_id, store, _wrapped_pub, regen_fn)
+    if action == "regen":
+        return reply, store.get_draft(draft_id), ""
+    return reply, None, (video_path_box[0] if video_path_box else "")
+
+
+async def _send_cloud_telegram_reply(
+    bot_token: str,
+    chat_id: str,
+    reply_text: str,
+    new_draft: DraftRecord | None,
+    video_path: str,
+) -> None:
+    from telegram import Bot
+    from telegram.request import HTTPXRequest
+
+    request = HTTPXRequest(connect_timeout=20.0, read_timeout=60.0, write_timeout=60.0)
+    bot = Bot(token=bot_token, request=request)
+    if new_draft is not None:
+        await send_draft_for_approval(bot_token, chat_id, new_draft)
+        return
+    await bot.send_message(chat_id=chat_id, text=reply_text)
+    if video_path and Path(video_path).exists():
+        with Path(video_path).open("rb") as vid_file:
+            await bot.send_video(
+                chat_id=chat_id,
+                video=vid_file,
+                caption="🎬 Video dọc 9:16 sẵn sàng đăng thêm sang TikTok!",
+                supports_streaming=True,
+            )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Auto Affiliate Studio CLI (Giai đoạn 1)")
     parser.add_argument(
         "command",
-        choices=["demo-local", "generate-next", "autopilot", "resend-draft", "publish-draft", "auth-youtube", "run-bot"],
+        choices=[
+            "demo-local",
+            "generate-next",
+            "autopilot",
+            "cloud-action",
+            "resend-draft",
+            "publish-draft",
+            "auth-youtube",
+            "run-bot",
+        ],
         help="Lệnh cần chạy",
     )
-    parser.add_argument("--draft-id", default="", help="Mã bản nháp khi chạy publish-draft")
+    parser.add_argument("--action", default="", help="Hành động cho cloud-action (approve/reject/regen/next/stats)")
+    parser.add_argument("--draft-id", default="", help="Mã bản nháp khi chạy publish-draft / cloud-action")
     parser.add_argument("--no-telegram", action="store_true", help="Không gửi preview lên Telegram")
     args = parser.parse_args(argv)
 
@@ -243,6 +319,38 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             print("📲 Autopilot đã gửi bản xem trước sang Telegram chờ bạn bấm 1 nút duyệt.")
+        return 0
+
+    if args.command == "cloud-action":
+        def _auto_one() -> DraftRecord | None:
+            p = store.get_next_unprocessed()
+            if p is None or "sample-" in p.affiliate_url.lower():
+                evergreen = build_evergreen_product(store)
+                if evergreen is not None:
+                    p = evergreen
+            if p is None:
+                return None
+            return create_draft_for_product(p, settings, store)
+
+        reply, new_draft, video_path = execute_cloud_action(
+            action=args.action.strip(),
+            draft_id=args.draft_id.strip(),
+            store=store,
+            publisher_fn=lambda d: publish_approved_draft(d, settings, store),
+            regen_fn=lambda d: create_draft_for_product(d.product, settings, store, draft_id=d.draft_id),
+            autopilot_fn=_auto_one,
+        )
+        print(reply)
+        if not args.no_telegram and settings.telegram_bot_token and settings.telegram_chat_id:
+            asyncio.run(
+                _send_cloud_telegram_reply(
+                    settings.telegram_bot_token,
+                    settings.telegram_chat_id,
+                    reply,
+                    new_draft,
+                    video_path,
+                )
+            )
         return 0
 
     if args.command == "resend-draft":
