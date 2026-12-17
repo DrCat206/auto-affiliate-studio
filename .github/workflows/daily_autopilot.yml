@@ -1,9 +1,9 @@
 name: Daily Autopilot 19h00 VN (24/7 Cloud)
 
 on:
-  schedule:
-    # 12:00 UTC = 19:00 giờ Việt Nam (UTC+7) mỗi ngày
-    - cron: "0 12 * * *"
+  # Bỏ comment 2 dòng dưới khi bạn muốn chuyển sang chạy Cloud 24/7 (sau khi dán Secrets lên GitHub):
+  # schedule:
+  #   - cron: "0 12 * * *"
   workflow_dispatch:
 
 permissions:
