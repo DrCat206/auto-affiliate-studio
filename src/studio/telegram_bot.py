@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
 
@@ -194,7 +195,7 @@ def run_approval_bot(
             return
         await update.message.reply_text("⏳ Đang nhờ AI viết bài & thiết kế ảnh Pin 1000×1500...")
         try:
-            draft = generate_next_fn()
+            draft = await asyncio.to_thread(generate_next_fn)
             if draft is None:
                 await update.message.reply_text("ℹ️ Kho sản phẩm đã xử lý hết. Dùng lệnh /add để thêm sản phẩm mới nhé!")
                 return
@@ -219,7 +220,7 @@ def run_approval_bot(
             return
         await update.message.reply_text("⏳ Đã lưu sản phẩm! Đang nhờ AI viết bài & vẽ ảnh Pin...")
         try:
-            draft = add_and_generate_fn(parsed)
+            draft = await asyncio.to_thread(add_and_generate_fn, parsed)
             await _send_preview(update.effective_chat.id, context.bot, draft)
         except Exception as exc:
             await update.message.reply_text(f"❌ Lỗi khi tạo bài cho sản phẩm mới: {exc}")
@@ -248,7 +249,7 @@ def run_approval_bot(
                 return
             await query.message.reply_text("🎬 Đang tạo giọng đọc AI tiếng Việt & dựng video dọc 9:16 (mất ~10-15 giây)...")
             try:
-                video_path = make_video_fn(draft)
+                video_path = await asyncio.to_thread(make_video_fn, draft)
                 caption = (
                     f"🎬 <b>Video Shorts / TikTok sẵn sàng!</b>\n"
                     f"📌 {draft.content.pin_title}\n"
@@ -266,7 +267,7 @@ def run_approval_bot(
                 await query.message.reply_text(f"❌ Lỗi khi dựng video: {exc}")
             return
 
-        reply = handle_decision(action, draft_id, store, publisher_fn, regen_fn)
+        reply = await asyncio.to_thread(handle_decision, action, draft_id, store, publisher_fn, regen_fn)
 
         if action == "regen":
             updated = store.get_draft(draft_id)

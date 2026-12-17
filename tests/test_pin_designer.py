@@ -1,3 +1,4 @@
+import asyncio
 import struct
 from pathlib import Path
 
@@ -62,4 +63,17 @@ def test_render_pin_image_creates_1000x1500_png(tmp_path: Path) -> None:
     result = render_pin_image(_sample_product(), _sample_content(), out_png, TEMPLATES_DIR)
     assert result == out_png
     assert out_png.exists()
+    assert _read_png_dimensions(out_png) == (1000, 1500)
+
+
+def test_render_pin_image_works_inside_running_asyncio_loop_via_to_thread(tmp_path: Path) -> None:
+    out_png = tmp_path / "pin_async.png"
+
+    async def _run() -> Path:
+        return await asyncio.to_thread(
+            render_pin_image, _sample_product(), _sample_content(), out_png, TEMPLATES_DIR
+        )
+
+    result = asyncio.run(_run())
+    assert result == out_png
     assert _read_png_dimensions(out_png) == (1000, 1500)
