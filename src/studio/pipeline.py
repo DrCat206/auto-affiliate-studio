@@ -133,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Auto Affiliate Studio CLI (Giai đoạn 1)")
     parser.add_argument(
         "command",
-        choices=["demo-local", "generate-next", "publish-draft", "run-bot"],
+        choices=["demo-local", "generate-next", "resend-draft", "publish-draft", "run-bot"],
         help="Lệnh cần chạy",
     )
     parser.add_argument("--draft-id", default="", help="Mã bản nháp khi chạy publish-draft")
@@ -163,6 +163,24 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             print("📲 Đã gửi bản xem trước lên Telegram chờ bạn duyệt 1 chạm.")
+        return 0
+
+    if args.command == "resend-draft":
+        if not args.draft_id:
+            print("❌ Vui lòng truyền --draft-id <id>", file=sys.stderr)
+            return 2
+        draft = store.get_draft(args.draft_id)
+        if draft is None:
+            print(f"⚠️ Không tìm thấy bản nháp {args.draft_id}.")
+            return 1
+        asyncio.run(
+            send_draft_for_approval(
+                settings.telegram_bot_token,
+                settings.telegram_chat_id,
+                draft,
+            )
+        )
+        print(f"📲 Đã gửi lại bản nháp {draft.draft_id} lên Telegram.")
         return 0
 
     if args.command == "publish-draft":

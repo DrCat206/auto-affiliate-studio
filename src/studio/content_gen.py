@@ -97,7 +97,7 @@ def _parse_response(raw_text: str) -> DraftContent:
 def generate_draft_content(
     product: Product,
     api_key: str,
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-3.5-flash-lite",
     client: Any | None = None,
     max_retries: int = 3,
     retry_delay_seconds: float = 2.0,

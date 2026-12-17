@@ -5,6 +5,7 @@ from pathlib import Path
 
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, CallbackQueryHandler, ContextTypes
+from telegram.request import HTTPXRequest
 
 from studio.models import DraftRecord, PublishResult
 from studio.queue_store import QueueStore
@@ -93,7 +94,8 @@ def handle_decision(
 
 
 async def send_draft_for_approval(bot_token: str, chat_id: str, draft: DraftRecord) -> None:
-    bot = Bot(token=bot_token)
+    request = HTTPXRequest(connect_timeout=20.0, read_timeout=30.0, write_timeout=30.0)
+    bot = Bot(token=bot_token, request=request)
     img_path = Path(draft.pin_image_path)
     keyboard = build_approval_keyboard(draft.draft_id)
     caption = format_preview_caption(draft)
@@ -148,7 +150,8 @@ def run_approval_bot(
 
         await query.edit_message_caption(caption=reply)
 
-    app = Application.builder().token(bot_token).build()
+    request = HTTPXRequest(connect_timeout=20.0, read_timeout=30.0, write_timeout=30.0)
+    app = Application.builder().token(bot_token).request(request).build()
     app.add_handler(CallbackQueryHandler(on_callback))
     print("🤖 Telegram Approval Bot đang chạy... Nhấn Ctrl+C để dừng.")
     app.run_polling()

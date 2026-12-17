@@ -42,7 +42,7 @@ class Settings:
             templates_dir=root / "templates",
             site_dir=root / "site",
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+            gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
             telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
             telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
             site_base_url=os.getenv("SITE_BASE_URL", "https://example.github.io/auto-affiliate-studio").strip().rstrip("/"),
