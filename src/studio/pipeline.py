@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from studio.autopilot import build_evergreen_product
 from studio.blog_builder import publish_blog_post
 from studio.config import Settings
 from studio.content_gen import generate_draft_content
@@ -190,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Auto Affiliate Studio CLI (Giai đoạn 1)")
     parser.add_argument(
         "command",
-        choices=["demo-local", "generate-next", "resend-draft", "publish-draft", "auth-youtube", "run-bot"],
+        choices=["demo-local", "generate-next", "autopilot", "resend-draft", "publish-draft", "auth-youtube", "run-bot"],
         help="Lệnh cần chạy",
     )
     parser.add_argument("--draft-id", default="", help="Mã bản nháp khi chạy publish-draft")
@@ -220,6 +221,28 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             print("📲 Đã gửi bản xem trước lên Telegram chờ bạn duyệt 1 chạm.")
+        return 0
+
+    if args.command == "autopilot":
+        product = store.get_next_unprocessed()
+        if product is None or "sample-" in product.affiliate_url.lower():
+            evergreen = build_evergreen_product(store)
+            if evergreen is not None:
+                product = evergreen
+        if product is None:
+            print("ℹ️ Chưa có sản phẩm nào trong data/products.csv.")
+            return 0
+        draft = create_draft_for_product(product, settings, store)
+        print(f"🤖 Autopilot đã tạo bản nháp {draft.draft_id} -> {draft.pin_image_path}")
+        if not args.no_telegram and settings.telegram_bot_token and settings.telegram_chat_id:
+            asyncio.run(
+                send_draft_for_approval(
+                    settings.telegram_bot_token,
+                    settings.telegram_chat_id,
+                    draft,
+                )
+            )
+            print("📲 Autopilot đã gửi bản xem trước sang Telegram chờ bạn bấm 1 nút duyệt.")
         return 0
 
     if args.command == "resend-draft":
